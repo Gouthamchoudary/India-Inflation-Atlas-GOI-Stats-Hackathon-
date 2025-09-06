@@ -9,22 +9,67 @@ from dash.dependencies import State, ALL
 import dash_bootstrap_components as dbc
 import json
 import os
+import sqlite3
 from sklearn.linear_model import LinearRegression
 
-# Load the datasets
-item_df = pd.read_csv('itemIndex.csv')
-state_df = pd.read_csv('stateIndex.csv')
+# Connect to SQLite database
+conn = sqlite3.connect('inflation_data.db')
+
+# Load data from database
+item_df = pd.read_sql_query("SELECT * FROM item_index", conn)
+state_df = pd.read_sql_query("SELECT * FROM state_index", conn)
 
 # Convert date columns to datetime
-item_df['date'] = pd.to_datetime(item_df['year'].astype(str) + '-' + item_df['month'].astype(str) + '-01')
-state_df['date'] = pd.to_datetime(state_df['year'].astype(str) + '-' + state_df['month'].astype(str) + '-01')
+item_df['date'] = pd.to_datetime(item_df['date'])
+state_df['date'] = pd.to_datetime(state_df['date'])
+
+def run_sql_query(query, params=None):
+    """Execute SQL query and return results as DataFrame"""
+    try:
+        if params:
+            result = pd.read_sql_query(query, conn, params=params)
+        else:
+            result = pd.read_sql_query(query, conn)
+        return result
+    except Exception as e:
+        print(f"SQL Error: {e}")
+        return pd.DataFrame()
+
+# Example SQL queries for insights
+def get_top_inflated_items(year_range):
+    """Get items with highest inflation using SQL"""
+    query = """
+    SELECT description, 
+           AVG(combined_index) as avg_index,
+           MAX(combined_index) - MIN(combined_index) as price_range
+    FROM item_index 
+    WHERE year BETWEEN ? AND ?
+    GROUP BY description 
+    ORDER BY price_range DESC 
+    LIMIT 5
+    """
+    return run_sql_query(query, (year_range[0], year_range[1]))
+
+def get_state_inflation_trends():
+    """Get inflation trends by state using SQL"""
+    query = """
+    SELECT state, 
+           AVG(combined) as avg_inflation,
+           COUNT(*) as data_points
+    FROM state_index 
+    GROUP BY state 
+    ORDER BY avg_inflation DESC
+    """
+    return run_sql_query(query)
 
 # Get unique items and states for dropdown options
 items = sorted(item_df['description'].unique())
 states = sorted(state_df['state'].unique())
 
 # Create the Dash app with a nicer theme
-app = dash.Dash(__name__, external_stylesheets=[dbc.themes.COSMO], suppress_callback_exceptions=True)
+app = dash.Dash(__name__, external_stylesheets=[dbc.themes.COSMO], suppress_callback_exceptions=True, meta_tags=[
+    {"name": "viewport", "content": "width=device-width, initial-scale=1"}
+])
 app.title = "GoIStats Data Visualization Dashboard"
 
 # Define the layout
@@ -36,10 +81,10 @@ app.layout = dbc.Container([
                 html.Img(src="https://www.mospi.gov.in/sites/all/themes/mospi/images/emblem-dark.png", 
                          height="60px", className="me-2"),
                 html.H1("Innovate with GoIStats: Data-Driven Insights for Viksit Bharat", 
-                       className="text-primary mb-0")
-            ], style={"display": "flex", "alignItems": "center", "justifyContent": "center"}),
-            html.P("Interactive Price Index Dashboard for Economic Analysis", 
-                   className="text-center text-muted")
+                       className="text-primary mb-0", style={"fontSize": "2rem", "fontWeight": "bold"}),
+                html.P("Interactive Price Index Dashboard for Economic Analysis", 
+                       className="text-center text-muted", style={"fontSize": "1.1rem"})
+            ], style={"display": "flex", "alignItems": "center", "justifyContent": "center", "flexDirection": "column"})
         ], width=12)
     ], className="mb-4 mt-3"),
     
@@ -48,17 +93,18 @@ app.layout = dbc.Container([
         dbc.Col([
             dbc.Card([
                 dbc.CardHeader([
-                    html.H4("Welcome to the GoIStats Dashboard", className="card-title"),
+                    html.H4("Welcome to the GoIStats Dashboard", className="card-title mb-0"),
                     html.P("Explore price trends across India through interactive visualizations", 
-                           className="card-subtitle text-muted")
+                           className="card-subtitle text-muted mb-0")
                 ]),
                 dbc.CardBody([
-                    html.P("Hover over the map to see state-wise inflation trends"),
+                    html.P("Hover over the map to see state-wise inflation trends. Use the controls below to analyze specific items, states, or compare regions.", 
+                           className="mb-3"),
                     # This is where the interactive map and graph will go
                     html.Div(id="landing-page-content", className="mt-3"),
-                    dbc.Button("Start Analysis", id="start-analysis-btn", color="primary", className="mt-3")
+                    dbc.Button("Start Analysis", id="start-analysis-btn", color="primary", className="mt-3", size="lg")
                 ])
-            ], className="shadow")
+            ], className="shadow-lg border-0"),
         ], width=12)
     ], id="landing-content", className="mb-4"),
     
@@ -67,20 +113,20 @@ app.layout = dbc.Container([
         dbc.Col([
             dbc.Card([
                 dbc.CardHeader([
-                    html.H5("Analysis Controls", className="mb-0"),
-                    html.Small("Select analysis type and parameters below")
+                    html.H5("Analysis Controls", className="mb-0", style={"color": "#495057"}),
+                    html.Small("Select analysis type and parameters below", className="text-muted")
                 ]),
                 dbc.CardBody([
-                    html.H5("Select View Type:"),
+                    html.H5("Select View Type:", className="mt-3", style={"color": "#007bff"}),
                     dcc.Tabs(id='view-type-tabs', value='item-view', children=[
-                        dcc.Tab(label='Item-wise Analysis', value='item-view'),
-                        dcc.Tab(label='State-wise Analysis', value='state-view'),
-                        dcc.Tab(label='Comparative Analysis', value='compare-view'),
-                        dcc.Tab(label='Forecasting', value='forecast-view'),
-                    ]),
-                    html.Div(id='view-controls')
+                        dcc.Tab(label='Item-wise Analysis', value='item-view', style={"padding": "10px"}),
+                        dcc.Tab(label='State-wise Analysis', value='state-view', style={"padding": "10px"}),
+                        dcc.Tab(label='Comparative Analysis', value='compare-view', style={"padding": "10px"}),
+                        dcc.Tab(label='Forecasting', value='forecast-view', style={"padding": "10px"}),
+                    ], style={"height": "50px"}),
+                    html.Div(id='view-controls', className="mt-3")
                 ])
-            ], className="shadow"),
+            ], className="shadow-lg border-0"),
         ], width=12),
     ], className="mb-4"),
     
@@ -89,8 +135,8 @@ app.layout = dbc.Container([
         dbc.Col([
             dbc.Card([
                 dbc.CardHeader([
-                    html.H5("Data Visualization", className="mb-0"),
-                    html.Small("Interactive charts based on your selections")
+                    html.H5("Data Visualization", className="mb-0", style={"color": "#495057"}),
+                    html.Small("Interactive charts based on your selections", className="text-muted")
                 ]),
                 dbc.CardBody([
                     dcc.Loading(
@@ -99,7 +145,7 @@ app.layout = dbc.Container([
                         children=html.Div(id='main-graph-container')
                     )
                 ])
-            ], className="shadow"),
+            ], className="shadow-lg border-0"),
         ], width=12),
     ], className="mb-4"),
     
@@ -108,13 +154,17 @@ app.layout = dbc.Container([
         dbc.Col([
             dbc.Card([
                 dbc.CardHeader([
-                    html.H5("Data Insights", className="mb-0"),
-                    html.Small("Automated analysis of trends and patterns")
+                    html.H5("Data Insights", className="mb-0", style={"color": "#495057"}),
+                    html.Small("Automated analysis of trends and patterns", className="text-muted")
                 ]),
                 dbc.CardBody([
-                    html.Div(id='insights-panel')
+                    html.Div(id='insights-panel'),
+                    html.Div([
+                        dbc.Button("Export Data", id="export-btn", color="secondary", className="mt-3 me-2", size="sm"),
+                        dcc.Download(id="download-dataframe-csv")
+                    ], className="mt-3")
                 ])
-            ], className="shadow"),
+            ], className="shadow-lg border-0"),
         ], width=12),
     ], className="mb-4"),
     
@@ -141,11 +191,11 @@ app.layout = dbc.Container([
     html.Footer([
         html.Div([
             html.Span("© 2025 Innovate with GoIStats Hackathon | "),
-            html.A("Ministry of Statistics & Programme Implementation", href="https://mospi.gov.in/", target="_blank"),
+            html.A("Ministry of Statistics & Programme Implementation", href="https://mospi.gov.in/", target="_blank", className="text-decoration-none"),
             html.Span(" | "),
-            html.Button("About", id="open-about-btn", className="btn btn-link btn-sm p-0")
-        ], className="text-center")
-    ], className="text-muted mt-4 pt-3 border-top")
+            html.Button("About", id="open-about-btn", className="btn btn-link btn-sm p-0 text-decoration-none")
+        ], className="text-center text-muted mt-4 pt-3 border-top")
+    ], className="mt-5")
     
 ], fluid=True, className="px-4")
 
@@ -157,22 +207,24 @@ app.layout = dbc.Container([
 def update_view_controls(view_type):
     if view_type == 'item-view':
         return [
-            html.H5("Select Item:", className="mt-3"),
+            html.H5("Select Item:", className="mt-3", style={"color": "#007bff"}),
             dcc.Dropdown(
                 id='item-dropdown',
                 options=[{'label': item, 'value': item} for item in items],
-                value=items[0]
+                value=items[0],
+                className="mb-3"
             ),
-            html.H5("Select Date Range:", className="mt-3"),
+            html.H5("Select Date Range:", className="mt-3", style={"color": "#007bff"}),
             dcc.RangeSlider(
                 id='item-year-slider',
                 min=item_df['year'].min(),
                 max=item_df['year'].max(),
                 value=[2018, 2023],
                 marks={str(year): str(year) for year in range(item_df['year'].min(), item_df['year'].max()+1, 2)},
-                step=1
+                step=1,
+                className="mb-3"
             ),
-            html.H5("Select Visualization Type:", className="mt-3"),
+            html.H5("Select Visualization Type:", className="mt-3", style={"color": "#007bff"}),
             dcc.RadioItems(
                 id='item-viz-type',
                 options=[
@@ -182,7 +234,8 @@ def update_view_controls(view_type):
                     {'label': 'Seasonal Decomposition', 'value': 'seasonal'}
                 ],
                 value='line',
-                inline=True
+                inline=True,
+                className="mb-3"
             )
         ]
     
@@ -1179,6 +1232,32 @@ def toggle_landing_page(n_clicks):
         return {'display': 'none'}, "Show Overview Map"
     return {'display': 'block'}, "Start Analysis"
 
-# Run the app
-if __name__ == '__main__':
-    app.run(debug=True)
+# Add callback for data export
+@app.callback(
+    Output("download-dataframe-csv", "data"),
+    Input("export-btn", "n_clicks"),
+    State('view-type-tabs', 'value'),
+    State('item-view-data', 'data'),
+    State('state-view-data', 'data'),
+    State('compare-view-data', 'data'),
+    prevent_initial_call=True,
+)
+def export_data(n_clicks, view_type, item_data, state_data, compare_data):
+    if view_type == 'item-view' and item_data:
+        item = item_data.get('item')
+        years = item_data.get('years', [2018, 2023])
+        filtered_df = item_df[(item_df['description'] == item) & 
+                             (item_df['year'] >= years[0]) & 
+                             (item_df['year'] <= years[1])]
+        return dcc.send_data_frame(filtered_df.to_csv, f"{item}_data_{years[0]}-{years[1]}.csv")
+    
+    elif view_type == 'state-view' and state_data:
+        state = state_data.get('state')
+        years = state_data.get('years', [state_df['year'].min(), state_df['year'].max()])
+        filtered_df = state_df[(state_df['state'] == state) & 
+                              (state_df['year'] >= years[0]) & 
+                              (state_df['year'] <= years[1])]
+        return dcc.send_data_frame(filtered_df.to_csv, f"{state}_data_{years[0]}-{years[1]}.csv")
+    
+    # Default export all data
+    return dcc.send_data_frame(item_df.to_csv, "all_item_data.csv")
