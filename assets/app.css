@@ -1,0 +1,144 @@
+/* Base theme variables */
+:root {
+  /* Light theme */
+  --background-light: #ffffff;
+  --surface-light: #f8f9fa;
+  --text-primary-light: #212529;
+  --text-secondary-light: #6c757d;
+  --border-light: #e9ecef;
+  --accent-light: #007aff;
+
+  /* Dark theme */
+  --background-dark: #1a1a1a;
+  --surface-dark: #2d2d2d;
+  --text-primary-dark: #ffffff;
+  --text-secondary-dark: #a0a0a0;
+  --border-dark: #404040;
+  --accent-dark: #0a84ff;
+}
+
+/* Light theme defaults */
+.theme-light {
+  background-color: var(--background-light);
+  color: var(--text-primary-light);
+}
+
+/* Dark theme overrides */
+.theme-dark {
+  background-color: var(--background-dark);
+  color: var(--text-primary-dark);
+}
+
+.theme-dark .card {
+  background-color: var(--surface-dark);
+  border-color: var(--border-dark);
+}
+
+.theme-dark .navbar {
+  background-color: var(--surface-dark) !important;
+  border-color: var(--border-dark);
+}
+
+.theme-dark .nav-link {
+  color: var(--text-primary-dark) !important;
+}
+
+.theme-dark .nav-link:hover {
+  color: var(--accent-dark) !important;
+}
+
+/* Common components */
+.navbar {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.card {
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--text-secondary-light);
+  border-radius: 4px;
+}
+
+.theme-dark ::-webkit-scrollbar-thumb {
+  background: var(--text-secondary-dark);
+}
+
+/* Graph customizations */
+.js-plotly-plot {
+  border-radius: 8px;
+}
+
+/* Animations */
+.fade-enter {
+  opacity: 0;
+}
+
+.fade-enter-active {
+  opacity: 1;
+  transition: opacity 200ms ease-in;
+}
+
+.fade-exit {
+  opacity: 1;
+}
+
+.fade-exit-active {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+/* Controls */
+.dash-dropdown .Select-control {
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+}
+
+.theme-dark .dash-dropdown .Select-control {
+  background-color: var(--surface-dark);
+  border-color: var(--border-dark);
+  color: var(--text-primary-dark);
+}
+
+.dash-dropdown .Select-menu-outer {
+  border-radius: 8px;
+  margin-top: 4px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* Loading animation */
+.dash-loading {
+  border: 2px solid var(--border-light);
+  border-radius: 50%;
+  border-top: 2px solid var(--accent-light);
+  width: 24px;
+  height: 24px;
+  animation: spinner 1s linear infinite;
+}
+
+@keyframes spinner {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
